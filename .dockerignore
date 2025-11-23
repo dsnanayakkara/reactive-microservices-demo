@@ -1,0 +1,20 @@
+# Git
+.git
+.gitignore
+
+# Documentation
+*.md
+LICENSE
+
+# IDE
+.idea
+.vscode
+*.iml
+
+# Build outputs
+**/target/
+**/build/
+
+# OS
+.DS_Store
+Thumbs.db

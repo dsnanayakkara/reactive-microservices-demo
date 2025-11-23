@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: reactive-demo-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - reactive-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  product-service:
+    build:
+      context: .
+      dockerfile: product-service/Dockerfile
+    container_name: reactive-demo-product-service
+    ports:
+      - "8081:8081"
+    environment:
+      MONGODB_HOST: mongodb
+      MONGODB_PORT: 27017
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - reactive-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: reactive-demo-notification-service
+    ports:
+      - "8083:8083"
+    environment:
+      MONGODB_HOST: mongodb
+      MONGODB_PORT: 27017
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - reactive-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  order-service:
+    build:
+      context: .
+      dockerfile: order-service/Dockerfile
+    container_name: reactive-demo-order-service
+    ports:
+      - "8082:8082"
+    environment:
+      MONGODB_HOST: mongodb
+      MONGODB_PORT: 27017
+      PRODUCT_SERVICE_URL: http://product-service:8081
+      NOTIFICATION_SERVICE_URL: http://notification-service:8083
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    networks:
+      - reactive-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  reactive-network:
+    driver: bridge
+
+volumes:
+  mongodb-data:
